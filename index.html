@@ -1,0 +1,1176 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>赛博霓虹·矩阵消除</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+        }
+
+        body {
+            background: #050118;
+            overflow: hidden;
+            touch-action: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* 游戏主容器 */
+        #gameContainer {
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-start;
+            background: radial-gradient(circle at 50% 0%, #1a063a 0%, #0a0218 60%, #050110 100%);
+            padding-top: 20px;
+        }
+
+        /* 游戏LOGO */
+        .gameLogo {
+            font-size: 24px;
+            font-weight: 900;
+            background: linear-gradient(90deg, #00f5ff, #ff6df5, #8a2be2);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            text-shadow: 0 0 20px rgba(138, 43, 226, 0.5);
+            margin-bottom: 16px;
+            letter-spacing: 2px;
+        }
+
+        /* 顶部数据UI */
+        #topUI {
+            width: 100%;
+            max-width: 440px;
+            padding: 0 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .ui-card {
+            background: rgba(255, 255, 255, 0.06);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(138, 43, 226, 0.3);
+            border-radius: 14px;
+            padding: 12px 18px;
+            box-shadow: 0 0 24px rgba(138, 43, 226, 0.2);
+            min-width: 100px;
+            text-align: center;
+        }
+
+        .ui-label {
+            font-size: 12px;
+            color: #b8a0ff;
+            font-weight: 500;
+            margin-bottom: 4px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .ui-value {
+            font-size: 22px;
+            font-weight: 800;
+            color: #fff;
+            text-shadow: 0 0 12px currentColor;
+        }
+
+        .score-value {
+            color: #00f5ff;
+        }
+
+        .step-value {
+            color: #ff6df5;
+        }
+
+        .target-value {
+            color: #ffe87c;
+        }
+
+        .ad-count-value {
+            color: #2ed573;
+        }
+
+        /* 游戏棋盘容器 */
+        .boardWrapper {
+            position: relative;
+            background: rgba(255, 255, 255, 0.04);
+            border: 2px solid rgba(138, 43, 226, 0.3);
+            border-radius: 16px;
+            padding: 10px;
+            box-shadow: 0 0 40px rgba(138, 43, 226, 0.25);
+            margin-bottom: 16px;
+        }
+
+        /* 棋盘核心 */
+        #gameBoard {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 4px;
+        }
+
+        /* 棋盘格子 */
+        .cell {
+            width: 46px;
+            height: 46px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 10px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            transition: all 0.18s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .cell.selected {
+            background: rgba(180, 220, 255, 0.2);
+            border-color: #00f5ff;
+            box-shadow: 0 0 20px rgba(0, 245, 255, 0.6);
+            transform: scale(1.08);
+        }
+
+        .cell.matched {
+            animation: matchAnim 0.4s ease forwards;
+        }
+
+        @keyframes matchAnim {
+            0% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.4); opacity: 0.8; }
+            100% { transform: scale(0); opacity: 0; }
+        }
+
+        /* 宝石核心样式 */
+        .gem {
+            width: 34px;
+            height: 34px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            filter: drop-shadow(0 0 10px currentColor);
+            transition: all 0.2s ease;
+            user-select: none;
+        }
+
+        /* 宝石类型与霓虹配色 */
+        .gem-type-0 { color: #00f5ff; }
+        .gem-type-1 { color: #ff6df5; }
+        .gem-type-2 { color: #8a2be2; }
+        .gem-type-3 { color: #ffe87c; }
+        .gem-type-4 { color: #ff4757; }
+        .gem-type-5 { color: #2ed573; }
+        .gem-type-6 { color: #ffa502; }
+
+        /* 障碍样式 */
+        .gem-frozen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 245, 255, 0.3);
+            border: 2px solid #00f5ff;
+            border-radius: 10px;
+            z-index: 2;
+            backdrop-filter: blur(2px);
+        }
+
+        .gem-locked {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(255, 71, 87, 0.3);
+            border: 2px solid #ff4757;
+            border-radius: 10px;
+            z-index: 2;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+        }
+
+        .gem-void {
+            background: rgba(0, 0, 0, 0.6);
+            border: 1px dashed rgba(255, 255, 255, 0.2);
+        }
+
+        /* 道具栏 */
+        #itemBar {
+            width: 100%;
+            max-width: 440px;
+            padding: 0 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+
+        .item-btn {
+            flex: 1;
+            min-width: 90px;
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(138, 43, 226, 0.4);
+            border-radius: 12px;
+            padding: 10px 8px;
+            color: #fff;
+            font-weight: 600;
+            font-size: 12px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            box-shadow: 0 0 15px rgba(138, 43, 226, 0.2);
+        }
+
+        .item-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 0 20px rgba(138, 43, 226, 0.4);
+        }
+
+        .item-btn:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+            transform: none;
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        /* 游戏提示 */
+        .gameTip {
+            color: #b8a0ff;
+            font-size: 13px;
+            text-align: center;
+            margin-top: 8px;
+            opacity: 0.8;
+        }
+
+        /* 弹窗通用样式 */
+        .modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background: rgba(0, 0, 0, 0.88);
+            backdrop-filter: blur(10px);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 9999;
+        }
+
+        .modal-box {
+            background: linear-gradient(180deg, #1a063a 0%, #0a0218 100%);
+            border: 2px solid #8a2be2;
+            border-radius: 22px;
+            padding: 40px 30px;
+            max-width: 380px;
+            width: 90%;
+            text-align: center;
+            box-shadow: 0 0 60px rgba(138, 43, 226, 0.45);
+        }
+
+        .modal-title {
+            font-size: 34px;
+            font-weight: 900;
+            background: linear-gradient(90deg, #00f5ff, #ff6df5);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            margin-bottom: 20px;
+            letter-spacing: 1px;
+        }
+
+        .modal-desc {
+            color: #b8a0ff;
+            font-size: 15px;
+            margin-bottom: 24px;
+            line-height: 1.5;
+        }
+
+        .modal-stats {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 14px;
+            padding: 20px;
+            margin-bottom: 28px;
+        }
+
+        .stat-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .stat-row:last-child {
+            border-bottom: none;
+        }
+
+        .stat-label {
+            color: #b8a0ff;
+            font-size: 15px;
+            font-weight: 500;
+        }
+
+        .stat-value {
+            color: #fff;
+            font-size: 17px;
+            font-weight: 700;
+            text-shadow: 0 0 10px currentColor;
+        }
+
+        /* 按钮通用样式 */
+        .btn {
+            width: 100%;
+            padding: 16px 0;
+            margin: 10px 0;
+            border: none;
+            border-radius: 14px;
+            font-size: 16px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+            letter-spacing: 0.5px;
+        }
+
+        .btn:hover {
+            transform: translateY(-3px);
+        }
+
+        .btn-ad-primary {
+            background: linear-gradient(90deg, #8a2be2, #ff6df5);
+            color: #fff;
+            box-shadow: 0 0 25px rgba(138, 43, 226, 0.45);
+        }
+
+        .btn-ad-secondary {
+            background: linear-gradient(90deg, #00f5ff, #0099ff);
+            color: #fff;
+            box-shadow: 0 0 25px rgba(0, 245, 255, 0.35);
+        }
+
+        .btn-normal {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: #e0d6ff;
+        }
+
+        .btn:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+            transform: none;
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        /* 开局弹窗 */
+        #startModal {
+            display: flex;
+        }
+    </style>
+</head>
+<body>
+    <!-- 游戏主容器 -->
+    <div id="gameContainer">
+        <div class="gameLogo">赛博霓虹·矩阵消除</div>
+
+        <!-- 顶部数据UI -->
+        <div id="topUI">
+            <div class="ui-card">
+                <div class="ui-label">当前分数</div>
+                <div class="ui-value score-value" id="scoreText">0</div>
+            </div>
+            <div class="ui-card">
+                <div class="ui-label">剩余步数</div>
+                <div class="ui-value step-value" id="stepText">25</div>
+            </div>
+            <div class="ui-card">
+                <div class="ui-label">剩余广告</div>
+                <div class="ui-value ad-count-value" id="adCountText">3</div>
+            </div>
+        </div>
+
+        <!-- 道具栏 -->
+        <div id="itemBar">
+            <button class="item-btn" id="bombBtn" onclick="useBomb()">💣 全屏炸弹</button>
+            <button class="item-btn" id="refreshBtn" onclick="useRefresh()">🔄 棋盘刷新</button>
+            <button class="item-btn" id="addStepBtn" onclick="buyStep()">➕ 看广告加10步</button>
+        </div>
+
+        <!-- 游戏棋盘 -->
+        <div class="boardWrapper">
+            <div id="gameBoard"></div>
+        </div>
+
+        <div class="gameTip">匹配3个及以上相同宝石即可消除 | 单局最多可看3次广告</div>
+    </div>
+
+    <!-- 开局弹窗 -->
+    <div class="modal" id="startModal">
+        <div class="modal-box">
+            <div class="modal-title">赛博矩阵</div>
+            <div class="modal-desc">
+                目标：25步内获得5000分<br>
+                消除障碍可获得高额分数<br>
+                <span style="color:#2ed573">单局最多可看3次广告</span>
+            </div>
+            <button class="btn btn-ad-secondary" id="startBuffBtn">看广告 领开局buff+5步</button>
+            <button class="btn btn-normal" id="startBtn">直接开始游戏</button>
+        </div>
+    </div>
+
+    <!-- 步数耗尽弹窗 -->
+    <div class="modal" id="stepOutModal">
+        <div class="modal-box">
+            <div class="modal-title">步数耗尽</div>
+            <div class="modal-stats">
+                <div class="stat-row">
+                    <span class="stat-label">当前分数</span>
+                    <span class="stat-value score-value" id="currentScoreText">0</span>
+                </div>
+                <div class="stat-row">
+                    <span class="stat-label">距离目标</span>
+                    <span class="stat-value target-value" id="leftScoreText">5000</span>
+                </div>
+            </div>
+            <button class="btn btn-ad-primary" id="addStepModalBtn">看广告 +10步 继续游戏</button>
+            <button class="btn btn-normal" id="giveUpBtn">放弃本局 重新开始</button>
+        </div>
+    </div>
+
+    <!-- 游戏结束弹窗 -->
+    <div class="modal" id="gameOverModal">
+        <div class="modal-box">
+            <div class="modal-title">游戏结束</div>
+            <div class="modal-stats">
+                <div class="stat-row">
+                    <span class="stat-label">最终分数</span>
+                    <span class="stat-value score-value" id="finalScoreText">0</span>
+                </div>
+                <div class="stat-row">
+                    <span class="stat-label">最高连击</span>
+                    <span class="stat-value" id="comboText">0</span>
+                </div>
+            </div>
+            <button class="btn btn-ad-secondary" id="doubleScoreBtn">看广告 分数直接×2</button>
+            <button class="btn btn-normal" id="restartBtn">重新开始游戏</button>
+        </div>
+    </div>
+
+    <script>
+        // ===================== 替换成你自己的微信流量主激励视频广告位ID =====================
+        const AD_UNIT_ID = "你的微信激励视频广告位ID";
+        // ======================================================================================
+
+        // ===================== 广告次数核心限制配置 =====================
+        const MAX_AD_WATCH_TIMES = 3; // 单局最多看3次广告
+        let adWatchCount = 0; // 本局已观看广告次数
+        // =================================================================
+
+        // 游戏核心配置
+        const BOARD_SIZE = 7; // 7x7棋盘，难度更高
+        const GEM_TYPES = 7; // 7种宝石，降低匹配概率，提升难度
+        const INIT_STEPS = 25; // 初始步数，严格限制
+        const TARGET_SCORE = 5000; // 目标分数，高门槛
+        const BASE_SCORE = 10; // 基础消除分数
+        const COMBO_MULTIPLIER = 1.2; // 连击倍数
+
+        // 宝石图标与障碍配置
+        const GEM_ICONS = ['💎', '🔮', '💜', '⭐', '🔥', '⚡', '🟣'];
+        const OBSTACLE_TYPES = {
+            NONE: 0,
+            FROZEN: 1, // 冰冻块，需要消除2次
+            LOCKED: 2, // 锁定块，无法移动，需消除相邻解锁
+            VOID: 3 // 虚空块，无法消除
+        };
+
+        // 游戏全局状态
+        let board = [];
+        let score = 0;
+        let steps = INIT_STEPS;
+        let selectedCell = null;
+        let isAnimating = false;
+        let gameOver = false;
+        let comboCount = 0;
+        let maxCombo = 0;
+        let scoreDoubled = false;
+        let bombCount = 1;
+        let refreshCount = 1;
+
+        // DOM元素
+        const gameBoard = document.getElementById('gameBoard');
+        const scoreText = document.getElementById('scoreText');
+        const stepText = document.getElementById('stepText');
+        const adCountText = document.getElementById('adCountText');
+        const currentScoreText = document.getElementById('currentScoreText');
+        const leftScoreText = document.getElementById('leftScoreText');
+        const finalScoreText = document.getElementById('finalScoreText');
+        const comboText = document.getElementById('comboText');
+        const bombBtn = document.getElementById('bombBtn');
+        const refreshBtn = document.getElementById('refreshBtn');
+        const addStepBtn = document.getElementById('addStepBtn');
+
+        // 弹窗元素
+        const startModal = document.getElementById('startModal');
+        const stepOutModal = document.getElementById('stepOutModal');
+        const gameOverModal = document.getElementById('gameOverModal');
+
+        // 广告按钮元素
+        const startBuffBtn = document.getElementById('startBuffBtn');
+        const addStepModalBtn = document.getElementById('addStepModalBtn');
+        const doubleScoreBtn = document.getElementById('doubleScoreBtn');
+
+        // ===================== 广告次数UI更新 =====================
+        function updateAdCountUI() {
+            const leftAdCount = MAX_AD_WATCH_TIMES - adWatchCount;
+            adCountText.textContent = leftAdCount;
+
+            // 广告次数用完，禁用所有广告按钮
+            const isAdLimitReached = adWatchCount >= MAX_AD_WATCH_TIMES;
+            startBuffBtn.disabled = isAdLimitReached;
+            addStepModalBtn.disabled = isAdLimitReached;
+            doubleScoreBtn.disabled = isAdLimitReached;
+            addStepBtn.disabled = isAdLimitReached;
+
+            // 修改按钮文字提示
+            if (isAdLimitReached) {
+                startBuffBtn.textContent = "广告次数已用完";
+                addStepModalBtn.textContent = "广告次数已用完";
+                doubleScoreBtn.textContent = "广告次数已用完";
+                addStepBtn.textContent = "广告次数已用完";
+            } else {
+                startBuffBtn.textContent = `看广告 领开局buff+5步 (剩余${leftAdCount}次)`;
+                addStepModalBtn.textContent = `看广告 +10步 继续游戏 (剩余${leftAdCount}次)`;
+                doubleScoreBtn.textContent = `看广告 分数直接×2 (剩余${leftAdCount}次)`;
+                addStepBtn.textContent = `➕ 看广告加10步 (剩余${leftAdCount}次)`;
+            }
+        }
+
+        // ===================== 广告播放核心函数（带次数限制） =====================
+        function playAd(successCallback) {
+            // 先检查广告次数是否用完
+            if (adWatchCount >= MAX_AD_WATCH_TIMES) {
+                alert('单局广告次数已用完，无法继续观看');
+                return;
+            }
+
+            // 微信环境下真实广告调用
+            if (window.wx && wx.createRewardedVideoAd) {
+                const videoAd = wx.createRewardedVideoAd({ adUnitId: AD_UNIT_ID });
+                videoAd.load().then(() => videoAd.show()).catch(err => {
+                    console.log('广告加载失败', err);
+                    alert('广告加载失败，请稍后再试');
+                });
+                
+                videoAd.onClose((status) => {
+                    if (status && status.isEnded || status === undefined) {
+                        // 广告完整看完，计数+1
+                        adWatchCount++;
+                        updateAdCountUI();
+                        // 执行成功回调
+                        successCallback();
+                    } else {
+                        alert('广告未完整播放，无法获得奖励');
+                    }
+                });
+            } else {
+                // 非微信环境，模拟广告播放完成
+                alert('广告播放完成！已获得对应奖励');
+                // 广告完整看完，计数+1
+                adWatchCount++;
+                updateAdCountUI();
+                // 执行成功回调
+                successCallback();
+            }
+        }
+
+        // ===================== 棋盘初始化 =====================
+        function initBoard() {
+            board = [];
+            for (let y = 0; y < BOARD_SIZE; y++) {
+                const row = [];
+                for (let x = 0; x < BOARD_SIZE; x++) {
+                    let gemType;
+                    // 避免开局就有3连匹配，保证难度
+                    do {
+                        gemType = Math.floor(Math.random() * GEM_TYPES);
+                    } while (hasInitMatch(x, y, gemType));
+
+                    // 随机生成障碍，提升难度
+                    let obstacle = OBSTACLE_TYPES.NONE;
+                    const randomObstacle = Math.random();
+                    if (randomObstacle < 0.08) obstacle = OBSTACLE_TYPES.FROZEN;
+                    else if (randomObstacle < 0.14) obstacle = OBSTACLE_TYPES.LOCKED;
+                    else if (randomObstacle < 0.17) obstacle = OBSTACLE_TYPES.VOID;
+
+                    row.push({
+                        x: x,
+                        y: y,
+                        type: gemType,
+                        obstacle: obstacle,
+                        frozenLayer: obstacle === OBSTACLE_TYPES.FROZEN ? 2 : 0
+                    });
+                }
+                board.push(row);
+            }
+            renderBoard();
+        }
+
+        // 检查开局是否有匹配
+        function hasInitMatch(x, y, type) {
+            // 横向检查
+            let horizontalCount = 1;
+            if (x - 1 >= 0 && board[y][x-1].type === type) horizontalCount++;
+            if (x - 2 >= 0 && board[y][x-2].type === type) horizontalCount++;
+            if (horizontalCount >= 3) return true;
+
+            // 纵向检查
+            let verticalCount = 1;
+            if (y - 1 >= 0 && board[y-1][x].type === type) verticalCount++;
+            if (y - 2 >= 0 && board[y-2][x].type === type) verticalCount++;
+            if (verticalCount >= 3) return true;
+
+            return false;
+        }
+
+        // ===================== 棋盘渲染 =====================
+        function renderBoard() {
+            gameBoard.innerHTML = '';
+            for (let y = 0; y < BOARD_SIZE; y++) {
+                for (let x = 0; x < BOARD_SIZE; x++) {
+                    const cellData = board[y][x];
+                    const cell = document.createElement('div');
+                    cell.className = 'cell';
+                    cell.dataset.x = x;
+                    cell.dataset.y = y;
+
+                    // 选中状态
+                    if (selectedCell && selectedCell.x === x && selectedCell.y === y) {
+                        cell.classList.add('selected');
+                    }
+
+                    // 虚空块处理
+                    if (cellData.obstacle === OBSTACLE_TYPES.VOID) {
+                        cell.classList.add('gem-void');
+                        gameBoard.appendChild(cell);
+                        continue;
+                    }
+
+                    // 宝石元素
+                    const gem = document.createElement('div');
+                    gem.className = `gem gem-type-${cellData.type}`;
+                    gem.textContent = GEM_ICONS[cellData.type];
+                    cell.appendChild(gem);
+
+                    // 冰冻层
+                    if (cellData.obstacle === OBSTACLE_TYPES.FROZEN && cellData.frozenLayer > 0) {
+                        const frozen = document.createElement('div');
+                        frozen.className = 'gem-frozen';
+                        cell.appendChild(frozen);
+                    }
+
+                    // 锁定块
+                    if (cellData.obstacle === OBSTACLE_TYPES.LOCKED) {
+                        const locked = document.createElement('div');
+                        locked.className = 'gem-locked';
+                        locked.textContent = '🔒';
+                        cell.appendChild(locked);
+                    }
+
+                    // 点击事件
+                    cell.addEventListener('click', () => onCellClick(x, y));
+                    gameBoard.appendChild(cell);
+                }
+            }
+
+            // 更新UI数据
+            scoreText.textContent = Math.floor(score);
+            stepText.textContent = steps;
+            bombBtn.disabled = bombCount <= 0;
+            refreshBtn.disabled = refreshCount <= 0;
+            updateAdCountUI();
+        }
+
+        // ===================== 格子点击逻辑 =====================
+        function onCellClick(x, y) {
+            if (gameOver || isAnimating || steps <= 0) return;
+
+            const cellData = board[y][x];
+            // 虚空块无法点击
+            if (cellData.obstacle === OBSTACLE_TYPES.VOID) return;
+            // 锁定块无法选中
+            if (cellData.obstacle === OBSTACLE_TYPES.LOCKED) return;
+
+            // 第一次选中
+            if (!selectedCell) {
+                selectedCell = { x, y };
+                renderBoard();
+                return;
+            }
+
+            // 第二次选中同一个格子，取消选中
+            if (selectedCell.x === x && selectedCell.y === y) {
+                selectedCell = null;
+                renderBoard();
+                return;
+            }
+
+            // 检查是否相邻
+            const isAdjacent = Math.abs(selectedCell.x - x) + Math.abs(selectedCell.y - y) === 1;
+            if (!isAdjacent) {
+                selectedCell = { x, y };
+                renderBoard();
+                return;
+            }
+
+            // 相邻格子，执行交换
+            swapCells(selectedCell.x, selectedCell.y, x, y);
+
+            // 检查交换后是否有匹配
+            const hasMatch = checkAllMatches();
+            if (hasMatch) {
+                // 有匹配，消耗步数，执行消除
+                steps--;
+                selectedCell = null;
+                renderBoard();
+                setTimeout(() => {
+                    processMatches();
+                }, 300);
+            } else {
+                // 无匹配，交换回来
+                swapCells(selectedCell.x, selectedCell.y, x, y);
+                selectedCell = { x, y };
+                renderBoard();
+            }
+        }
+
+        // 交换两个格子
+        function swapCells(x1, y1, x2, y2) {
+            const temp = board[y1][x1];
+            board[y1][x1] = board[y2][x2];
+            board[y2][x2] = temp;
+
+            // 更新坐标
+            board[y1][x1].x = x1;
+            board[y1][x1].y = y1;
+            board[y2][x2].x = x2;
+            board[y2][x2].y = y2;
+        }
+
+        // ===================== 匹配检测 =====================
+        function checkAllMatches() {
+            let hasMatch = false;
+            // 标记所有匹配的格子
+            for (let y = 0; y < BOARD_SIZE; y++) {
+                for (let x = 0; x < BOARD_SIZE; x++) {
+                    const cell = board[y][x];
+                    if (cell.obstacle === OBSTACLE_TYPES.VOID) continue;
+
+                    // 横向匹配
+                    let horizontalMatch = [{x, y}];
+                    let currentX = x + 1;
+                    while (currentX < BOARD_SIZE && board[y][currentX].type === cell.type && board[y][currentX].obstacle !== OBSTACLE_TYPES.VOID) {
+                        horizontalMatch.push({x: currentX, y});
+                        currentX++;
+                    }
+                    if (horizontalMatch.length >= 3) {
+                        horizontalMatch.forEach(pos => {
+                            board[pos.y][pos.x].matched = true;
+                        });
+                        hasMatch = true;
+                    }
+
+                    // 纵向匹配
+                    let verticalMatch = [{x, y}];
+                    let currentY = y + 1;
+                    while (currentY < BOARD_SIZE && board[currentY][x].type === cell.type && board[currentY][x].obstacle !== OBSTACLE_TYPES.VOID) {
+                        verticalMatch.push({x, y: currentY});
+                        currentY++;
+                    }
+                    if (verticalMatch.length >= 3) {
+                        verticalMatch.forEach(pos => {
+                            board[pos.y][pos.x].matched = true;
+                        });
+                        hasMatch = true;
+                    }
+                }
+            }
+            return hasMatch;
+        }
+
+        // ===================== 消除处理 =====================
+        function processMatches() {
+            isAnimating = true;
+            let matchCount = 0;
+            let obstacleEliminated = false;
+
+            // 处理匹配的格子
+            for (let y = 0; y < BOARD_SIZE; y++) {
+                for (let x = 0; x < BOARD_SIZE; x++) {
+                    const cell = board[y][x];
+                    if (cell.matched) {
+                        matchCount++;
+
+                        // 处理冰冻块
+                        if (cell.obstacle === OBSTACLE_TYPES.FROZEN && cell.frozenLayer > 0) {
+                            cell.frozenLayer--;
+                            cell.matched = false;
+                            if (cell.frozenLayer <= 0) {
+                                cell.obstacle = OBSTACLE_TYPES.NONE;
+                                obstacleEliminated = true;
+                            }
+                        }
+                        // 处理锁定块
+                        else if (cell.obstacle === OBSTACLE_TYPES.LOCKED) {
+                            // 解锁相邻的锁定块
+                            unlockAdjacent(x, y);
+                            cell.matched = false;
+                        }
+                        // 普通消除
+                        else {
+                            cell.toRemove = true;
+                        }
+                    }
+                }
+            }
+
+            // 计算分数
+            if (matchCount > 0) {
+                comboCount++;
+                maxCombo = Math.max(maxCombo, comboCount);
+                const addScore = matchCount * BASE_SCORE * Math.pow(COMBO_MULTIPLIER, comboCount);
+                score += addScore;
+            } else {
+                comboCount = 0;
+            }
+
+            // 渲染消除动画
+            renderBoard();
+            const matchedCells = document.querySelectorAll('.cell.matched');
+            matchedCells.forEach(cell => {
+                cell.classList.add('matched');
+            });
+
+            // 等待动画结束，移除格子
+            setTimeout(() => {
+                // 移除标记的格子
+                for (let y = 0; y < BOARD_SIZE; y++) {
+                    for (let x = 0; x < BOARD_SIZE; x++) {
+                        if (board[y][x].toRemove) {
+                            board[y][x] = {
+                                x: x,
+                                y: y,
+                                type: null,
+                                obstacle: OBSTACLE_TYPES.NONE,
+                                frozenLayer: 0
+                            };
+                        }
+                        // 重置匹配标记
+                        board[y][x].matched = false;
+                        board[y][x].toRemove = false;
+                    }
+                }
+
+                // 宝石下落
+                fallGems();
+                // 填充新宝石
+                setTimeout(() => {
+                    fillGems();
+                    // 检查连锁消除
+                    setTimeout(() => {
+                        const hasNewMatch = checkAllMatches();
+                        if (hasNewMatch) {
+                            processMatches();
+                        } else {
+                            isAnimating = false;
+                            comboCount = 0;
+                            // 检查游戏状态
+                            checkGameStatus();
+                        }
+                    }, 300);
+                }, 300);
+            }, 400);
+        }
+
+        // 解锁相邻锁定块
+        function unlockAdjacent(x, y) {
+            const directions = [[-1,0], [1,0], [0,-1], [0,1]];
+            directions.forEach(([dx, dy]) => {
+                const nx = x + dx;
+                const ny = y + dy;
+                if (nx >= 0 && nx < BOARD_SIZE && ny >= 0 && ny < BOARD_SIZE) {
+                    const cell = board[ny][nx];
+                    if (cell.obstacle === OBSTACLE_TYPES.LOCKED) {
+                        cell.obstacle = OBSTACLE_TYPES.NONE;
+                    }
+                }
+            });
+        }
+
+        // ===================== 宝石下落 =====================
+        function fallGems() {
+            for (let x = 0; x < BOARD_SIZE; x++) {
+                let column = [];
+                // 收集当前列的有效宝石
+                for (let y = 0; y < BOARD_SIZE; y++) {
+                    const cell = board[y][x];
+                    if (cell.type !== null && cell.obstacle !== OBSTACLE_TYPES.VOID) {
+                        column.push(cell);
+                    }
+                }
+                // 重新填充列，空的在上，宝石在下
+                for (let y = 0; y < BOARD_SIZE; y++) {
+                    if (board[y][x].obstacle === OBSTACLE_TYPES.VOID) continue;
+
+                    if (y < BOARD_SIZE - column.length) {
+                        board[y][x] = {
+                            x: x,
+                            y: y,
+                            type: null,
+                            obstacle: OBSTACLE_TYPES.NONE,
+                            frozenLayer: 0
+                        };
+                    } else {
+                        const gem = column[y - (BOARD_SIZE - column.length)];
+                        gem.x = x;
+                        gem.y = y;
+                        board[y][x] = gem;
+                    }
+                }
+            }
+            renderBoard();
+        }
+
+        // ===================== 填充新宝石 =====================
+        function fillGems() {
+            for (let x = 0; x < BOARD_SIZE; x++) {
+                for (let y = 0; y < BOARD_SIZE; y++) {
+                    const cell = board[y][x];
+                    if (cell.type === null && cell.obstacle !== OBSTACLE_TYPES.VOID) {
+                        cell.type = Math.floor(Math.random() * GEM_TYPES);
+
+                        // 随机生成新障碍，难度递增
+                        const randomObstacle = Math.random();
+                        if (randomObstacle < 0.06 + (steps / INIT_STEPS) * 0.04) {
+                            cell.obstacle = OBSTACLE_TYPES.FROZEN;
+                            cell.frozenLayer = 2;
+                        } else if (randomObstacle < 0.1 + (steps / INIT_STEPS) * 0.05) {
+                            cell.obstacle = OBSTACLE_TYPES.LOCKED;
+                            cell.frozenLayer = 0;
+                        }
+                    }
+                }
+            }
+            renderBoard();
+        }
+
+        // ===================== 游戏状态检查 =====================
+        function checkGameStatus() {
+            // 步数耗尽
+            if (steps <= 0) {
+                if (score >= TARGET_SCORE) {
+                    // 达成目标，游戏胜利
+                    gameOver = true;
+                    showGameOverModal();
+                } else {
+                    // 检查广告次数是否用完
+                    if (adWatchCount >= MAX_AD_WATCH_TIMES) {
+                        // 广告次数用完，直接结束游戏，不能再加步
+                        gameOver = true;
+                        showGameOverModal();
+                    } else {
+                        // 还有广告次数，弹出加步弹窗
+                        showStepOutModal();
+                    }
+                }
+                return;
+            }
+
+            // 达成目标，游戏胜利
+            if (score >= TARGET_SCORE) {
+                gameOver = true;
+                showGameOverModal();
+                return;
+            }
+
+            // 检查是否还有可移动的匹配
+            if (!hasPossibleMoves()) {
+                // 无可用匹配，刷新棋盘
+                refreshBoard();
+            }
+        }
+
+        // 检查是否有可移动的匹配
+        function hasPossibleMoves() {
+            const directions = [[-1,0], [1,0], [0,-1], [0,1]];
+            for (let y = 0; y < BOARD_SIZE; y++) {
+                for (let x = 0; x < BOARD_SIZE; x++) {
+                    const cell = board[y][x];
+                    if (cell.obstacle === OBSTACLE_TYPES.VOID || cell.obstacle === OBSTACLE_TYPES.LOCKED) continue;
+
+                    for (let [dx, dy] of directions) {
+                        const nx = x + dx;
+                        const ny = y + dy;
+                        if (nx >= 0 && nx < BOARD_SIZE && ny >= 0 && ny < BOARD_SIZE) {
+                            const targetCell = board[ny][nx];
+                            if (targetCell.obstacle === OBSTACLE_TYPES.VOID || targetCell.obstacle === OBSTACLE_TYPES.LOCKED) continue;
+
+                            // 交换后检查匹配
+                            swapCells(x, y, nx, ny);
+                            const hasMatch = checkAllMatches();
+                            // 交换回来
+                            swapCells(x, y, nx, ny);
+                            // 清除匹配标记
+                            for (let i = 0; i < BOARD_SIZE; i++) {
+                                for (let j = 0; j < BOARD_SIZE; j++) {
+                                    board[i][j].matched = false;
+                                }
+                            }
+
+                            if (hasMatch) {
+                                return true;
+                            }
+                        }
+                    }
+                }
+            }
+            return false;
+        }
+
+        // ===================== 道具功能 =====================
+        // 全屏炸弹
+        function useBomb() {
+            if (bombCount <= 0 || gameOver || isAnimating) return;
+            bombCount--;
+
+            // 标记所有非虚空块为消除
+            for (let y = 0; y < BOARD_SIZE; y++) {
+                for (let x = 0; x < BOARD_SIZE; x++) {
+                    const cell = board[y][x];
+                    if (cell.obstacle !== OBSTACLE_TYPES.VOID) {
+                        cell.matched = true;
+                    }
+                }
+            }
+
+            renderBoard();
+            setTimeout(() => {
+                processMatches();
+            }, 300);
+        }
+
+        // 棋盘刷新
+        function useRefresh() {
+            if (refreshCount <= 0 || gameOver || isAnimating) return;
+            refreshCount--;
+            initBoard();
+        }
+
+        // 看广告加步数
+        function buyStep() {
+            if (gameOver || isAnimating) return;
+            playAd(() => {
+                steps += 10;
+                renderBoard();
+            });
+        }
+
+        // 刷新棋盘
+        function refreshBoard() {
+            initBoard();
+        }
+
+        // ===================== 弹窗控制 =====================
+        // 显示步数耗尽弹窗
+        function showStepOutModal() {
+            gameOver = true;
+            currentScoreText.textContent = Math.floor(score);
+            leftScoreText.textContent = Math.max(0, TARGET_SCORE - Math.floor(score));
+            stepOutModal.style.display = 'flex';
+        }
+
+        // 显示游戏结束弹窗
+        function showGameOverModal() {
+            finalScoreText.textContent = Math.floor(score);
+            comboText.textContent = maxCombo;
+            // 广告次数用完，禁用翻倍按钮
+            doubleScoreBtn.disabled = adWatchCount >= MAX_AD_WATCH_TIMES;
+            gameOverModal.style.display = 'flex';
+        }
+
+        // ===================== 按钮事件绑定 =====================
+        // 开局弹窗按钮
+        startBtn.addEventListener('click', () => {
+            startModal.style.display = 'none';
+            initBoard();
+        });
+
+        startBuffBtn.addEventListener('click', () => {
+            playAd(() => {
+                steps += 5;
+                bombCount += 1;
+                refreshCount += 1;
+                startModal.style.display = 'none';
+                initBoard();
+            });
+        });
+
+        // 步数耗尽弹窗按钮
+        addStepModalBtn.addEventListener('click', () => {
+            playAd(() => {
+                steps += 10;
+                gameOver = false;
+                stepOutModal.style.display = 'none';
+                renderBoard();
+            });
+        });
+
+        giveUpBtn.addEventListener('click', () => {
+            gameOver = true;
+            stepOutModal.style.display = 'none';
+            showGameOverModal();
+        });
+
+        // 游戏结束弹窗按钮
+        doubleScoreBtn.addEventListener('click', () => {
+            if (scoreDoubled) return;
+            playAd(() => {
+                score *= 2;
+                scoreDoubled = true;
+                finalScoreText.textContent = Math.floor(score);
+                doubleScoreBtn.disabled = true;
+                doubleScoreBtn.textContent = "已翻倍";
+            });
+        });
+
+        restartBtn.addEventListener('click', () => {
+            // 重新开始游戏，重置广告次数
+            adWatchCount = 0;
+            score = 0;
+            steps = INIT_STEPS;
+            selectedCell = null;
+            isAnimating = false;
+            gameOver = false;
+            comboCount = 0;
+            maxCombo = 0;
+            scoreDoubled = false;
+            bombCount = 1;
+            refreshCount = 1;
+            gameOverModal.style.display = 'none';
+            updateAdCountUI();
+            initBoard();
+        });
+    </script>
+</body>
+</html>
